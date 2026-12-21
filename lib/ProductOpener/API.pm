@@ -80,7 +80,7 @@ use ProductOpener::ProductSchemaChanges qw/$current_schema_version convert_produ
 use ProductOpener::ProductsFeatures qw(feature_enabled);
 
 use ProductOpener::APIAttributeGroups qw/attribute_groups_api preferences_api/;
-use ProductOpener::APICurrentUser qw/read_current_user_permissions_api/;
+use ProductOpener::APICurrentUser qw/current_user_api/;
 use ProductOpener::APIHealth qw/read_health_api/;
 use ProductOpener::APIProductRead qw/read_product_api/;
 use ProductOpener::APIProductWrite qw/write_product_api/;
@@ -522,7 +522,8 @@ my $dispatch_table = {
 	},
 	# Current user: GET /api/v3/current-user/permissions
 	current_user => {
-		GET => \&read_current_user_permissions_api,
+		GET => \&current_user_api,
+		PATCH => \&current_user_api,
 		OPTIONS => sub {return;},
 	},
 	health => {

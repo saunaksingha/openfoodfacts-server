@@ -8525,3 +8525,66 @@ msgctxt "google_drive_import_already_running"
 msgid "An import of photos from Google Drive is already in progress. You can start a new import when it is finished."
 msgstr "An import of photos from Google Drive is already in progress. You can start a new import when it is finished."
 
+msgctxt "api_result_communication_preferences_found"
+msgid "Communication preferences found"
+msgstr "Communication preferences found"
+
+msgctxt "api_result_communication_preferences_updated"
+msgid "Communication preferences updated"
+msgstr "Communication preferences updated"
+
+msgctxt "api_message_communication_preferences_invalid_origin"
+msgid "Invalid request origin"
+msgstr "Invalid request origin"
+
+msgctxt "api_message_communication_preferences_json_required"
+msgid "The request must contain JSON"
+msgstr "The request must contain JSON"
+
+msgctxt "api_message_communication_preferences_verified_email_required"
+msgid "A verified email address is required"
+msgstr "A verified email address is required"
+
+msgctxt "api_message_communication_preferences_unavailable"
+msgid "Communication preferences are currently unavailable"
+msgstr "Communication preferences are currently unavailable"
+
+msgctxt "api_message_communication_preferences_subscription_blocked"
+msgid "This subscription cannot be enabled"
+msgstr "This subscription cannot be enabled"
+
+msgctxt "api_message_communication_preferences_update_not_confirmed"
+msgid "The communication preferences update could not be confirmed"
+msgstr "The communication preferences update could not be confirmed"
+
+msgctxt "api_message_communication_preferences_provider_error"
+msgid "The communication preferences provider returned an error"
+msgstr "The communication preferences provider returned an error"
+
+msgctxt "api_message_communication_preferences_invalid_type_must_be_object"
+msgid "The preferences must be an object"
+msgstr "The preferences must be an object"
+
+msgctxt "api_message_communication_preferences_empty_preferences_update"
+msgid "No communication preferences were specified"
+msgstr "No communication preferences were specified"
+
+msgctxt "api_message_communication_preferences_unknown_communication_preference"
+msgid "Unknown communication preference"
+msgstr "Unknown communication preference"
+
+msgctxt "api_message_communication_preferences_conflicting_preferences_update"
+msgid "Conflicting communication preferences"
+msgstr "Conflicting communication preferences"
+
+msgctxt "api_message_communication_preferences_invalid_unsubscribe_all"
+msgid "Unsubscribe all must be true"
+msgstr "Unsubscribe all must be true"
+
+msgctxt "api_message_communication_preferences_unknown_communication_topic"
+msgid "Unknown communication topic"
+msgstr "Unknown communication topic"
+
+msgctxt "api_message_communication_preferences_invalid_type_must_be_boolean"
+msgid "The communication preference must be a boolean"
+msgstr "The communication preference must be a boolean"

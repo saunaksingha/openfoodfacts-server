@@ -1,0 +1,13 @@
+{
+   "api_call" : {
+      "body" : {
+         "topics" : {
+            "newsletter" : false
+         }
+      },
+      "content-type" : "application/json; charset=utf-8",
+      "method" : "PATCH",
+      "parameters" : {},
+      "path" : "/api/v3/current-user/communication-preferences"
+   }
+}

@@ -1,0 +1,18 @@
+{
+   "errors" : [
+      {
+         "impact" : {
+            "id" : "failure",
+            "lc_name" : "Failure",
+            "name" : "Failure"
+         },
+         "message" : {
+            "id" : "communication_preferences_unavailable",
+            "lc_name" : "Communication preferences are currently unavailable",
+            "name" : "Communication preferences are currently unavailable"
+         }
+      }
+   ],
+   "status" : "failure",
+   "warnings" : []
+}
