@@ -248,4 +248,37 @@ foreach my $case_ref (@contact_error_cases) {
 	do_unmock(@mocks);
 }
 
+{
+	my $json_body;
+
+	my $mocked_brevo = mock 'ProductOpener::Brevo' => (
+		override => [
+			'get_brevo_api_key' => sub {
+				return "abcdef1234";
+			},
+		],
+	);
+
+	my $mocked_ua = mock 'LWP::UserAgent' => (
+		override => [
+			'request' => sub {
+				my ($self, $request) = @_;
+				$json_body = $request->content;
+				return HTTP::Response->new($request->method eq "POST" ? 201 : 204);
+			},
+		],
+	);
+
+	my $result = ProductOpener::Brevo::create_brevo_contact('abc@example.com', ["4"]);
+
+	is($result->{status}, "ok", "Contact creation succeeds");
+	like($json_body, qr/"listIds"\s*:\s*\[4\]/, "Contact creation sends numeric list IDs");
+
+	$result = ProductOpener::Brevo::update_brevo_contact('abc@example.com', ["4"], ["5"]);
+
+	is($result->{status}, "ok", "Contact update succeeds");
+	like($json_body, qr/"listIds"\s*:\s*\[4\]/, "Contact update sends numeric list IDs");
+	like($json_body, qr/"unlinkListIds"\s*:\s*\[5\]/, "Contact update sends numeric unlink list IDs");
+}
+
 done_testing();

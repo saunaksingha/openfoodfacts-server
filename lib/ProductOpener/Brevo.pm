@@ -250,7 +250,7 @@ sub create_brevo_contact ($email, $list_ids_ref) {
 		"/contacts",
 		{
 			email => $email,
-			listIds => $list_ids_ref,
+			listIds => [map {$_ + 0} @{$list_ids_ref}],
 			updateEnabled => JSON::false,
 		}
 	);
@@ -267,11 +267,11 @@ sub update_brevo_contact ($email, $add_list_ids_ref, $remove_list_ids_ref) {
 	my $body_ref = {};
 
 	if (@{$add_list_ids_ref}) {
-		$body_ref->{listIds} = $add_list_ids_ref;
+		$body_ref->{listIds} = [map {$_ + 0} @{$add_list_ids_ref}];
 	}
 
 	if (@{$remove_list_ids_ref}) {
-		$body_ref->{unlinkListIds} = $remove_list_ids_ref;
+		$body_ref->{unlinkListIds} = [map {$_ + 0} @{$remove_list_ids_ref}];
 	}
 
 	if (not keys %{$body_ref}) {
