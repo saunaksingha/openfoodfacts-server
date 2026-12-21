@@ -4,7 +4,8 @@ use HTTP::Response;
 use HTTP::Headers;
 use JSON;
 use Test::Fake::HTTPD qw/run_http_server/;
-use ProductOpener::Brevo qw/$brevo_api_key $list_id add_contact_to_list/;
+use ProductOpener::Brevo
+	qw($brevo_api_key $list_id add_contact_to_list get_brevo_contact create_brevo_contact update_brevo_contact);
 use ProductOpener::APITest qw/:all/;
 use ProductOpener::Test qw/:all/;
 use File::Temp ();
@@ -14,12 +15,17 @@ no warnings qw(experimental::signatures);
 # Stores what will be sent to the mocked Brevo API
 my $request_headers;
 my $request_content;
+my $request_method;
+my $request_url;
 
 # Mock needed functions to simulate the Brevo API
 sub do_mock ($brevo_api_key, $list_id, $code, $msg, $response) {
 	# reset results holders
 	$request_headers = undef;
 	$request_content = undef;
+	$request_method = undef;
+	$request_url = undef;
+
 	# Mock $ProductOpener::Brevo::get_brevo_api_key
 	my $mocked_brevo = mock 'ProductOpener::Brevo' => (
 		override => [
@@ -40,6 +46,8 @@ sub do_mock ($brevo_api_key, $list_id, $code, $msg, $response) {
 				# store sent request to verify it in test
 				$request_headers = $request->headers();
 				$request_content = $request->content;
+				$request_method = $request->method;
+				$request_url = $request->uri->as_string;
 				return HTTP::Response->new($code, $msg, HTTP::Headers->new(), $response);
 			}
 		]
@@ -111,6 +119,131 @@ my $expected_content = {
 	# Verify the sent data structures using is
 	is($request_headers, undef, 'Verify no brevo call for no key');
 	is($request_content, undef, 'Verify no brevo call for no key (content)');
+
+	do_unmock(@mocks);
+}
+
+# Retrieve existing contact preferences.
+{
+	my @mocks = do_mock("abcdef1234", "10", "200", "OK",
+		'{"listIds":[10,20],"listUnsubscribed":[20],"emailBlacklisted":false}');
+
+	my $result_ref = get_brevo_contact('abc+test@example.com');
+
+	is(
+		$result_ref,
+		{
+			status => "ok",
+			contact => decode_json('{"listIds":[10,20],"listUnsubscribed":[20],"emailBlacklisted":false}'),
+		},
+		'Retrieve existing contact'
+	);
+
+	is($request_method, "GET", 'Retrieve contact using GET');
+
+	is(
+		$request_url,
+		'https://api.brevo.com/v3/contacts/abc%2Btest%40example.com?identifierType=email_id',
+		'Email identifier is URL encoded'
+	);
+
+	do_unmock(@mocks);
+}
+
+# Create a contact without overwriting an existing contact.
+{
+	my @mocks = do_mock("abcdef1234", "10", "201", "Created", '{"id":123}');
+
+	is(create_brevo_contact('abc@example.com', [10]), {status => "ok"}, 'Create contact');
+
+	is($request_method, "POST", 'Create contact using POST');
+
+	is(
+		decode_json($request_content),
+		decode_json('{"email":"abc@example.com","listIds":[10],"updateEnabled":false}'),
+		'Create contact without allowing overwrite'
+	);
+
+	do_unmock(@mocks);
+}
+
+# Add and remove selected list memberships.
+{
+	my @mocks = do_mock("abcdef1234", "10", "204", "No Content", "");
+
+	is(update_brevo_contact('abc@example.com', [20], [10]), {status => "ok"}, 'Update selected memberships');
+
+	is($request_method, "PUT", 'Update contact using PUT');
+
+	is(
+		decode_json($request_content),
+		{listIds => [20], unlinkListIds => [10]},
+		'Update only requested list memberships'
+	);
+
+	do_unmock(@mocks);
+}
+
+# Provider errors and invalid responses.
+my @contact_error_cases = (
+	{
+		desc => 'Missing contact',
+		code => 404,
+		body => '{}',
+		status => "not_found",
+	},
+	{
+		desc => 'Rate limiting',
+		code => 429,
+		body => '{}',
+		status => "rate_limited",
+	},
+	{
+		desc => 'Provider unavailable',
+		code => 500,
+		body => '{}',
+		status => "unavailable",
+	},
+	{
+		desc => 'Malformed JSON',
+		code => 200,
+		body => 'invalid JSON',
+		status => "invalid_response",
+	},
+	{
+		desc => 'Invalid list memberships',
+		code => 200,
+		body => '{"listIds":null,"emailBlacklisted":false}',
+		status => "invalid_response",
+	},
+	{
+		desc => 'Invalid list identifier',
+		code => 200,
+		body => '{"listIds":["invalid"],"emailBlacklisted":false}',
+		status => "invalid_response",
+	},
+);
+
+foreach my $case_ref (@contact_error_cases) {
+
+	my @mocks = do_mock("abcdef1234", "10", $case_ref->{code}, "", $case_ref->{body});
+
+	is(get_brevo_contact('abc@example.com'), {status => $case_ref->{status}}, $case_ref->{desc});
+
+	do_unmock(@mocks);
+}
+
+# Avoid unnecessary requests.
+{
+	my @mocks = do_mock(undef, "10", "200", "OK", '{}');
+
+	is(get_brevo_contact('abc@example.com'), {status => "not_configured"}, 'Missing Brevo API key');
+
+	is($request_method, undef, 'No request without API key');
+
+	is(update_brevo_contact('abc@example.com', [], []), {status => "ok"}, 'Empty update succeeds without request');
+
+	is($request_method, undef, 'No request for empty update');
 
 	do_unmock(@mocks);
 }

@@ -32,6 +32,10 @@ use ProductOpener::Config2;
 use Exporter qw< import >;
 use Log::Any qw($log);
 use JSON;
+use JSON::MaybeXS qw(is_bool);
+use URI::Escape::XS qw/uri_escape/;
+use Encode qw/encode_utf8/;
+use HTTP::Request;
 
 BEGIN {
 	use vars qw(@ISA @EXPORT_OK %EXPORT_TAGS);
@@ -39,6 +43,9 @@ BEGIN {
 		&add_contact_to_list
 		$list_id
 		$brevo_api_key
+		&get_brevo_contact
+		&create_brevo_contact
+		&update_brevo_contact
 
 	);
 	%EXPORT_TAGS = (all => [@EXPORT_OK]);
@@ -46,9 +53,6 @@ BEGIN {
 use vars @EXPORT_OK;
 
 use ProductOpener::Config qw/:all/;
-use ProductOpener::Users qw/:all/;
-use ProductOpener::Lang qw/:all/;
-use ProductOpener::API qw/:all/;
 use ProductOpener::HTTP qw/create_user_agent/;
 
 use HTTP::Request::Common;
@@ -115,6 +119,166 @@ sub add_contact_to_list ($email, $userid, $country, $language, $name) {
 		return 0;    # Failed to add contact
 	}
 
+}
+
+# Build the contact endpoint using an encoded email identifier.
+sub _brevo_contact_endpoint ($email) {
+
+	my $identifier = uri_escape(encode_utf8($email));
+
+	return "/contacts/$identifier?identifierType=email_id";
+}
+
+# Send a contact request without exposing credentials or response content.
+sub _brevo_contact_request ($method, $endpoint, $body_ref = undef) {
+
+	my $api_key = get_brevo_api_key();
+
+	if (not $api_key) {
+		return {status => "not_configured"};
+	}
+
+	my $ua = create_user_agent(timeout => 10, max_redirect => 0);
+
+	my $request = HTTP::Request->new($method, "$api_base_url$endpoint");
+
+	$request->header(
+		'Accept' => 'application/json',
+		'api-key' => $api_key,
+	);
+
+	if (defined $body_ref) {
+		$request->header('Content-Type' => 'application/json');
+		$request->content(encode_json($body_ref));
+	}
+
+	my $response = eval {$ua->request($request)};
+
+	if (not defined $response) {
+		return {status => "unavailable"};
+	}
+
+	my $code = $response->code;
+
+	if ($code == 404) {
+		return {status => "not_found"};
+	}
+
+	if ($code == 429) {
+		return {status => "rate_limited"};
+	}
+
+	if (($code >= 500) or ($code == 408) or ($code == 425)) {
+		return {status => "unavailable"};
+	}
+
+	if ($code == 409) {
+		return {status => "conflict"};
+	}
+
+	if (not $response->is_success) {
+		return {status => "rejected"};
+	}
+
+	if ($method eq "GET") {
+
+		if ($code != 200) {
+			return {status => "invalid_response"};
+		}
+
+		my $contact_ref = eval {decode_json($response->content)};
+
+		if (   (ref($contact_ref) ne "HASH")
+			or (ref($contact_ref->{listIds}) ne "ARRAY")
+			or (not is_bool($contact_ref->{emailBlacklisted})))
+		{
+			return {status => "invalid_response"};
+		}
+
+		my $unsubscribed_ref = $contact_ref->{listUnsubscribed} // [];
+
+		if (ref($unsubscribed_ref) ne "ARRAY") {
+			return {status => "invalid_response"};
+		}
+
+		foreach my $list_id (@{$contact_ref->{listIds}}, @{$unsubscribed_ref}) {
+			if ((not defined $list_id) or ref($list_id) or ($list_id !~ /\A[1-9][0-9]*\z/)) {
+				return {status => "invalid_response"};
+			}
+		}
+
+		return {
+			status => "ok",
+			contact => {
+				listIds => $contact_ref->{listIds},
+				listUnsubscribed => $unsubscribed_ref,
+				emailBlacklisted => $contact_ref->{emailBlacklisted},
+			},
+		};
+	}
+
+	if (   (($method eq "POST") and ($code != 201))
+		or (($method eq "PUT") and ($code != 204)))
+	{
+		return {status => "invalid_response"};
+	}
+
+	return {status => "ok"};
+}
+
+=head2 get_brevo_contact ($email)
+
+Retrieve the communication subscription state of a Brevo contact.
+
+=cut
+
+sub get_brevo_contact ($email) {
+
+	return _brevo_contact_request("GET", _brevo_contact_endpoint($email));
+}
+
+=head2 create_brevo_contact ($email, $list_ids_ref)
+
+Create a contact with the specified list memberships.
+
+=cut
+
+sub create_brevo_contact ($email, $list_ids_ref) {
+
+	return _brevo_contact_request(
+		"POST",
+		"/contacts",
+		{
+			email => $email,
+			listIds => $list_ids_ref,
+			updateEnabled => JSON::false,
+		}
+	);
+}
+
+=head2 update_brevo_contact ($email, $add_list_ids_ref, $remove_list_ids_ref)
+
+Update selected list memberships without changing other contact preferences.
+
+=cut
+
+sub update_brevo_contact ($email, $add_list_ids_ref, $remove_list_ids_ref) {
+
+	my $body_ref = {};
+
+	if (@{$add_list_ids_ref}) {
+		$body_ref->{listIds} = $add_list_ids_ref;
+	}
+
+	if (@{$remove_list_ids_ref}) {
+		$body_ref->{unlinkListIds} = $remove_list_ids_ref;
+	}
+
+	if (not keys %{$body_ref}) {
+		return {status => "ok"};
+	}
+
+	return _brevo_contact_request("PUT", _brevo_contact_endpoint($email), $body_ref);
 }
 
 1;
