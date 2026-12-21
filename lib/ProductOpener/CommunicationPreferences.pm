@@ -22,12 +22,15 @@ package ProductOpener::CommunicationPreferences;
 
 use ProductOpener::PerlStandards;
 use Exporter qw< import >;
-use JSON::MaybeXS qw(is_bool);
+use JSON::MaybeXS qw(decode_json is_bool);
+use ProductOpener::Config2 ();
 
 BEGIN {
 	use vars qw(@ISA @EXPORT_OK %EXPORT_TAGS);
 	@EXPORT_OK = qw(
 		&validate_communication_preferences_patch
+		&build_communication_topic_registry
+		&get_communication_topic_registry
 	);
 	%EXPORT_TAGS = (all => [@EXPORT_OK]);
 }
@@ -98,6 +101,81 @@ sub validate_communication_preferences_patch ($patch_ref, $configured_topics_ref
 	}
 
 	return;
+}
+
+=head2 build_communication_topic_registry ($newsletter_list_id, $additional_topics_json)
+
+Build the configured topic registry.
+
+Returns ($registry_ref, undef) on success, or (undef, $error_id)
+if the configuration is invalid.
+
+=cut
+
+sub build_communication_topic_registry ($newsletter_list_id, $additional_topics_json) {
+
+	my %registry;
+	my %used_list_ids;
+
+	if (defined $newsletter_list_id and $newsletter_list_id ne '') {
+
+		if (not is_valid_list_id($newsletter_list_id)) {
+			return (undef, "invalid_topic_configuration");
+		}
+
+		$registry{newsletter} = 0 + $newsletter_list_id;
+		$used_list_ids{$registry{newsletter}} = 1;
+	}
+
+	my $additional_topics_ref = {};
+
+	if (defined $additional_topics_json and $additional_topics_json ne '') {
+		eval {$additional_topics_ref = decode_json($additional_topics_json);};
+
+		if ($@ or ref($additional_topics_ref) ne 'HASH') {
+			return (undef, "invalid_topic_configuration");
+		}
+	}
+
+	foreach my $topic (sort keys %{$additional_topics_ref}) {
+
+		my $list_id = $additional_topics_ref->{$topic};
+
+		if (   ($topic !~ /\A[a-z][a-z0-9_]{0,63}\z/)
+			or ($topic eq 'newsletter')
+			or (not is_valid_list_id($list_id)))
+		{
+			return (undef, "invalid_topic_configuration");
+		}
+
+		$list_id = 0 + $list_id;
+
+		if (exists $used_list_ids{$list_id}) {
+			return (undef, "invalid_topic_configuration");
+		}
+
+		$registry{$topic} = $list_id;
+		$used_list_ids{$list_id} = 1;
+	}
+
+	return (\%registry, undef);
+}
+
+sub is_valid_list_id ($list_id) {
+
+	return (defined $list_id and not ref($list_id) and not is_bool($list_id) and $list_id =~ /\A[1-9][0-9]{0,14}\z/);
+}
+
+=head2 get_communication_topic_registry ()
+
+Build the registry from the existing deployment configuration.
+
+=cut
+
+sub get_communication_topic_registry () {
+
+	return build_communication_topic_registry($ProductOpener::Config2::list_id,
+		$ProductOpener::Config2::communication_topic_list_ids);
 }
 
 1;

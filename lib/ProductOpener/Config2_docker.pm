@@ -53,6 +53,7 @@ BEGIN {
 		$crowdin_project_key
 		$brevo_api_key
 		$list_id
+		$communication_topic_list_ids
 		$ecobalyse_api_token
 		$robotoff_url
 		$query_url
@@ -126,7 +127,7 @@ $crowdin_project_key = $ENV{CROWDIN_PROJECT_KEY};
 
 $brevo_api_key = $ENV{BREVO_API_KEY};
 $list_id = $ENV{BREVO_LIST_ID};
-
+$communication_topic_list_ids = $ENV{BREVO_COMMUNICATION_TOPIC_LIST_IDS};
 $ecobalyse_api_token = $ENV{ECOBALYSE_API_TOKEN};
 
 my $postgres_host = $ENV{POSTGRES_HOST} || "postgres";

@@ -59,6 +59,9 @@ BEGIN {
 		%slack_hook_urls
 		$rate_limiter_blocking_enabled
 		$rate_limiter_disabled
+		$brevo_api_key
+		$list_id
+		$communication_topic_list_ids
 	);
 	%EXPORT_TAGS = (all => [@EXPORT_OK]);
 }
@@ -87,6 +90,10 @@ $memd_servers = ["127.0.0.1:11211"];
 
 $crowdin_project_identifier = '';
 $crowdin_project_key = '';
+# Optional Brevo communication configuration
+$brevo_api_key = '';
+$list_id = '';
+$communication_topic_list_ids = '';
 
 # Set this to your instance of https://github.com/openfoodfacts/robotoff/ to
 # enable an in-site robotoff-asker in the product page
